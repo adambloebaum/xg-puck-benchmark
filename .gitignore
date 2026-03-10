@@ -1,0 +1,15 @@
+.venv/
+.uv-cache/
+.uv-cache-core/
+.uv-cache-ml/
+.uv-cache-test/
+.mplconfig/
+__pycache__/
+.pytest_cache/
+*.pyc
+data/raw/*.csv
+data/processed/*.parquet
+artifacts/**/*.parquet
+artifacts/**/*.json
+artifacts/**/*.pkl
+figures/*.png

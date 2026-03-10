@@ -1,0 +1,30 @@
+[project]
+name = "xg-puck-benchmark"
+catalog_url = "https://moneypuck.com/data.htm"
+
+[paths]
+raw_dir = "data/raw"
+processed_dir = "data/processed"
+artifacts_dir = "artifacts"
+figures_dir = "figures"
+
+[data]
+season_starts = [2018, 2019, 2020, 2021, 2022, 2023, 2024]
+include_current_season_for_app = false
+regular_season_values = ["R", "regular", "regular season", "2", "02"]
+empty_net_false_values = ["0", "false", "no", "n"]
+
+[splits]
+train_start = 2018
+train_end = 2022
+validation = 2023
+test = 2024
+
+[modeling]
+random_seed = 7406
+surface_grid_step = 2.0
+
+[app]
+host = "127.0.0.1"
+port = 8050
+debug = true

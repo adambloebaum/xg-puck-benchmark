@@ -1,0 +1,136 @@
+:root {
+  --bg: #07131e;
+  --ice: #eff8ff;
+  --panel: rgba(10, 29, 43, 0.88);
+  --panel-edge: rgba(143, 195, 232, 0.18);
+  --text: #f5fbff;
+  --muted: #9bb6c8;
+  --red: #d9483b;
+  --blue: #3ca0ff;
+  --shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Barlow Condensed", sans-serif;
+  background:
+    radial-gradient(circle at top left, rgba(60, 160, 255, 0.12), transparent 34%),
+    radial-gradient(circle at bottom right, rgba(217, 72, 59, 0.14), transparent 28%),
+    linear-gradient(160deg, #06101a 0%, #0b1c2b 44%, #07131e 100%);
+  color: var(--text);
+}
+
+.page {
+  min-height: 100vh;
+  padding: 32px;
+}
+
+.hero {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 24px;
+  align-items: end;
+  margin-bottom: 24px;
+}
+
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  color: var(--blue);
+  margin: 0 0 8px;
+}
+
+.title {
+  font-family: "Fraunces", serif;
+  font-size: clamp(3rem, 7vw, 5.6rem);
+  line-height: 0.92;
+  margin: 0;
+}
+
+.lede {
+  max-width: 48rem;
+  font-size: 1.2rem;
+  color: var(--muted);
+}
+
+.hero-metrics,
+.filters,
+.main-grid,
+.secondary-grid {
+  display: grid;
+  gap: 18px;
+}
+
+.hero-metrics {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.metric-card,
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-edge);
+  border-radius: 20px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+}
+
+.metric-card {
+  padding: 18px 20px;
+}
+
+.metric-label {
+  display: block;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.82rem;
+}
+
+.metric-value {
+  font-size: 2rem;
+}
+
+.filters {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-bottom: 18px;
+}
+
+.main-grid {
+  grid-template-columns: 1.8fr 1fr;
+  margin-bottom: 18px;
+}
+
+.secondary-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.panel {
+  padding: 18px;
+}
+
+.panel h2 {
+  font-family: "Fraunces", serif;
+  margin-top: 0;
+}
+
+.rink-panel {
+  padding: 10px;
+}
+
+@media (max-width: 960px) {
+  .hero,
+  .hero-metrics,
+  .filters,
+  .main-grid,
+  .secondary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .page {
+    padding: 16px;
+  }
+}

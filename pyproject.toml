@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xg-puck-benchmark"
+version = "0.1.0"
+description = "NHL expected-goals benchmark and spatial Dash explorer"
+requires-python = ">=3.12"
+dependencies = [
+  "beautifulsoup4>=4.12",
+  "dash>=3.2",
+  "matplotlib>=3.10",
+  "numpy>=2.3",
+  "pandas>=2.3",
+  "plotly>=6.3",
+  "pyarrow>=21.0",
+  "pygam>=0.10",
+  "pytest>=8.4",
+  "requests>=2.32",
+  "scikit-learn>=1.7",
+  "scipy>=1.16",
+  "seaborn>=0.13",
+  "shap>=0.48",
+  "xgboost>=3.0",
+]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
