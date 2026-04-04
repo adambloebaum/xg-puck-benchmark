@@ -7,7 +7,7 @@ NHL expected-goals benchmark plus a rink-first spatial explorer built from Money
 The repo is meant to deliver:
 
 1. A defensible benchmark across multiple xG model families on a clean temporal split.
-2. A user-facing spatial app with rink geometry, shot-origin maps, and learned danger surfaces.
+2. A user-facing spatial app with rink geometry, shot-origin maps, learned danger surfaces, and benchmark context.
 
 ## Locked Decisions
 
@@ -25,54 +25,86 @@ The repo is meant to deliver:
 
 ### Repo code that exists
 
-- [pyproject.toml](/home/adam/projects/xg-puck-benchmark/pyproject.toml)
-- [configs/default.toml](/home/adam/projects/xg-puck-benchmark/configs/default.toml)
-- [src/xg_benchmark/cli.py](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/cli.py)
-- [src/xg_benchmark/data.py](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/data.py)
-- [src/xg_benchmark/modeling.py](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/modeling.py)
-- [src/xg_benchmark/reporting.py](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/reporting.py)
-- [src/xg_benchmark/app.py](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/app.py)
-- [src/xg_benchmark/assets/app.css](/home/adam/projects/xg-puck-benchmark/src/xg_benchmark/assets/app.css)
-- [tests/test_data.py](/home/adam/projects/xg-puck-benchmark/tests/test_data.py)
-- [tests/test_pipeline.py](/home/adam/projects/xg-puck-benchmark/tests/test_pipeline.py)
-- [README.md](/home/adam/projects/xg-puck-benchmark/README.md)
+- [pyproject.toml](/home/adam/xg-puck-benchmark/pyproject.toml)
+- [configs/default.toml](/home/adam/xg-puck-benchmark/configs/default.toml)
+- [src/xg_benchmark/cli.py](/home/adam/xg-puck-benchmark/src/xg_benchmark/cli.py)
+- [src/xg_benchmark/data.py](/home/adam/xg-puck-benchmark/src/xg_benchmark/data.py)
+- [src/xg_benchmark/modeling.py](/home/adam/xg-puck-benchmark/src/xg_benchmark/modeling.py)
+- [src/xg_benchmark/reporting.py](/home/adam/xg-puck-benchmark/src/xg_benchmark/reporting.py)
+- [src/xg_benchmark/app.py](/home/adam/xg-puck-benchmark/src/xg_benchmark/app.py)
+- [src/xg_benchmark/assets/app.css](/home/adam/xg-puck-benchmark/src/xg_benchmark/assets/app.css)
+- [docs/baseline_benchmark.md](/home/adam/xg-puck-benchmark/docs/baseline_benchmark.md)
+- [docs/tuned_benchmark.md](/home/adam/xg-puck-benchmark/docs/tuned_benchmark.md)
+- [README.md](/home/adam/xg-puck-benchmark/README.md)
 
-### Raw data present
+### Raw and prepared data present
 
-- [data/raw/shots_2018-2024.csv](/home/adam/projects/xg-puck-benchmark/data/raw/shots_2018-2024.csv)
-- [data/raw/shots_2025.csv](/home/adam/projects/xg-puck-benchmark/data/raw/shots_2025.csv)
+- [data/raw/shots_2018-2024.csv](/home/adam/xg-puck-benchmark/data/raw/shots_2018-2024.csv)
+- [data/raw/shots_2025.csv](/home/adam/xg-puck-benchmark/data/raw/shots_2025.csv)
+- [data/processed/shots.parquet](/home/adam/xg-puck-benchmark/data/processed/shots.parquet)
+- [data/processed/shots_metadata.json](/home/adam/xg-puck-benchmark/data/processed/shots_metadata.json)
 
-Both raw files have the expected MoneyPuck-style schema with 124 columns, including season, playoff flag, goal flag, empty-net fields, adjusted coordinates, shot context, shooter/goalie names, and `xGoal`.
-
-### Completed work
-
-- Local `uv` environment created at `.venv`
-- Core package scaffold implemented
-- Baseline tests pass on this machine
-- Real data preparation completed successfully
-- Canonical prepared dataset written to:
-  - [data/processed/shots.parquet](/home/adam/projects/xg-puck-benchmark/data/processed/shots.parquet)
-  - [data/processed/shots_metadata.json](/home/adam/projects/xg-puck-benchmark/data/processed/shots_metadata.json)
-
-Prepared dataset summary:
-
-- Rows: `786,244`
-- Seasons: `2018, 2019, 2020, 2021, 2022, 2023, 2024`
-- Goal rate: `0.0701232696`
+Both raw files are MoneyPuck-style shot files. The prepared parquet is the canonical cleaned dataset used for training and app generation.
 
 ### Verified environment state
 
+- Local `uv` environment exists at `.venv`
 - `.venv` imports `xgboost 3.2.0`
 - `.venv` imports `shap 0.51.0`
-- `pytest` passed before the real-data run
+- `pytest` passed on this machine during setup
 - `python -m xg_benchmark --help` works
 
-### What was attempted and interrupted
+## Benchmark Results To Trust
 
-- A full `train-benchmark` run was started on the real prepared dataset.
-- The process stayed active and used substantial CPU and memory on this machine.
-- The run was intentionally aborted by the user before completion to move to a more powerful machine.
-- No files were written under [artifacts/](/home/adam/projects/xg-puck-benchmark/artifacts), so assume benchmark training has **not** completed.
+Use the docs in `docs/` as the canonical benchmark summary unless the code or artifacts are rerun and updated.
+
+### Baseline benchmark
+
+From [baseline_benchmark.md](/home/adam/xg-puck-benchmark/docs/baseline_benchmark.md):
+
+- Data: `825,907` shots from 2018-2019 through 2024-2025
+- Split: train `498,376`, validation `114,003`, test `111,255`
+- Best baseline trainable model: `XGBoost`
+- MoneyPuck validation log-loss: `0.2110`
+- Baseline XGBoost test log-loss: `0.2148`
+- MoneyPuck test log-loss: `0.2146`
+
+### Tuned benchmark
+
+From [tuned_benchmark.md](/home/adam/xg-puck-benchmark/docs/tuned_benchmark.md):
+
+- Expanded feature set: `39` features
+- Best trainable model: tuned `XGBoost`
+- Tuned XGBoost validation log-loss: `0.2183`
+- Tuned XGBoost test log-loss: `0.2145`
+- Tuned XGBoost test ROC-AUC: `0.7640`
+- MoneyPuck test log-loss: `0.2146`
+- MoneyPuck test ROC-AUC: `0.7673`
+
+Interpretation:
+
+- MoneyPuck remains the strongest external benchmark on validation and on test AUC.
+- Tuned XGBoost narrowly beats MoneyPuck on test log-loss.
+- Gradient boosting is the strongest trainable family in the repo.
+- Random forest was too slow for the return and is no longer a preferred benchmark path.
+
+## Important Pipeline Fixes Already Captured In Docs
+
+These are not open hypotheses. They are documented fixes and should be preserved:
+
+1. `shot_type` must come from MoneyPuck `shotType`, not `event`.
+2. `team` and opponent fields must use real team abbreviations, not `HOME`/`AWAY`.
+3. Post-shot leakage fields were removed from the tuned benchmark path.
+4. The tuned benchmark expanded the feature set from the earlier narrower baseline path.
+
+## App State To Preserve
+
+- The app is spatial-first and built in Dash.
+- The benchmark table highlights the winning trainable model in green.
+- The MoneyPuck benchmark row is highlighted in yellow to match the legend.
+- Filter dropdowns were restyled to sit above the rink and use clearer labels.
+- Shot type display formatting includes `Deflect` instead of `Defl`.
+- Skater summary labels use `GAX` and `GAX/100`.
 
 ## Data / Modeling Workflow
 
@@ -100,21 +132,16 @@ Prepared dataset summary:
 - Validation: 2023-2024
 - Test: 2024-2025
 
-### 3. Models
+### 3. Preferred models
 
 - Logistic regression
 - GAM
-- Random forest
 - XGBoost
+- LightGBM
 - Shallow neural network
+- MoneyPuck `xGoal` as the external benchmark when present
 
-Metrics:
-
-- Log-loss
-- ROC-AUC
-- Brier score
-
-Also compare to MoneyPuck `xGoal` as an external benchmark if present.
+The older random-forest path exists historically in the docs, but it is not a preferred route going forward because of runtime cost and limited gain.
 
 ### 4. Post-training outputs
 
@@ -123,17 +150,6 @@ Also compare to MoneyPuck `xGoal` as an external benchmark if present.
 - Build season-level skater and goalie metrics
 - Export app payload tables and static figures
 - Launch Dash app against generated artifacts
-
-## Exact Next Steps On The New Machine
-
-1. Copy or clone the repo with the existing prepared outputs and raw CSVs.
-2. Recreate `.venv` and install dependencies.
-3. Verify `xgboost` and `shap` import in that environment.
-4. Run `pytest`.
-5. Skip `data-prepare` unless you want to regenerate `data/processed/shots.parquet`; it already exists and is valid.
-6. Run the full benchmark training from the prepared dataset.
-7. If the training run is memory-heavy again, isolate which model is causing pressure before changing the whole pipeline.
-8. After training succeeds, run app-data generation, figure generation, and the Dash app.
 
 ## Recommended Commands
 
@@ -149,7 +165,7 @@ PYTHONPATH=src .venv/bin/python -m xg_benchmark render-report-figures --config c
 PYTHONPATH=src .venv/bin/python -m xg_benchmark app --config configs/default.toml
 ```
 
-If you want to regenerate the canonical dataset first:
+If you need to regenerate the canonical dataset first:
 
 ```bash
 PYTHONPATH=src .venv/bin/python -m xg_benchmark data-prepare --config configs/default.toml
@@ -157,10 +173,10 @@ PYTHONPATH=src .venv/bin/python -m xg_benchmark data-prepare --config configs/de
 
 ## Likely Risks
 
-- The current training pipeline can use a lot of memory on the full dataset, especially across multiple model families.
-- The first full training attempt on this machine was stopped because the hardware was not a good fit for it.
-- If training fails again, the most likely next fix is reducing densification pressure or narrowing the feature path for the heaviest models rather than changing the overall project design.
-- `joblib` fell back to serial mode on this machine due to permissions; behavior may differ elsewhere.
+- Full benchmark runs can still use substantial memory, especially in tuning mode.
+- GPU-backed training behavior may differ by machine and driver setup.
+- If benchmark numbers materially drift from the docs, first check for feature leakage, split drift, or package-version differences before assuming a real model improvement.
+- `joblib` parallel behavior may differ across machines and permissions environments.
 
 ## Open Questions
 
@@ -170,15 +186,15 @@ PYTHONPATH=src .venv/bin/python -m xg_benchmark data-prepare --config configs/de
   - goalie against maps
   - side-by-side model surface comparison in the rink view
 
-## Git / Handoff State
+## Git / Handoff Notes
 
-- `git status --short` currently shows untracked `data/`
-- `git stash list` was empty when this file was updated
-- Commit or copy the whole working tree before switching machines
+- This repo may have in-progress local changes unrelated to the immediate task.
+- Do not revert user work unless explicitly asked.
+- Trust the docs in `docs/` for the benchmark summary before relying on stale handoff notes.
 
 The important thing the next session should trust is:
 
 1. The real data prep step has already succeeded.
-2. `xgboost` and `shap` are available in the current `.venv`.
-3. The full benchmark training has **not** finished yet.
-4. No benchmark artifacts exist yet.
+2. The docs contain completed baseline and tuned benchmark summaries.
+3. Tuned XGBoost is the current best trainable model.
+4. The app UI now treats MoneyPuck as the yellow external benchmark row and uses clearer filter/display labels.
