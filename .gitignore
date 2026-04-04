@@ -13,3 +13,4 @@ artifacts/**/*.parquet
 artifacts/**/*.json
 artifacts/**/*.pkl
 figures/*.png
+.osgrep
