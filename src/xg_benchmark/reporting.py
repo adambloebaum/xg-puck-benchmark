@@ -43,15 +43,48 @@ def _surface_grid(step: float) -> pd.DataFrame:
     grid = pd.DataFrame([(x, y) for x in xs for y in ys], columns=["x", "y"])
     grid["distance"] = np.sqrt((89 - grid["x"]) ** 2 + grid["y"].pow(2))
     grid["angle"] = np.degrees(np.arctan2(grid["y"].abs(), 89 - grid["x"]).replace([np.inf, -np.inf], 0))
+    # Game context defaults (neutral/average scenario)
     grid["period"] = 2
     grid["score_diff"] = 0
+    grid["is_home"] = 1
+    # Shot context
     grid["is_rebound"] = 0
     grid["is_rush"] = 0
-    grid["is_faceoff_play"] = 0
-    grid["shot_type"] = "Wrist"
-    grid["strength_state"] = "5v5"
-    grid["team"] = "League"
-    grid["opponent"] = "League"
+    grid["off_wing"] = 0
+    # Rebound quality
+    grid["shot_angle_plus_rebound"] = 0.0
+    grid["shot_angle_rebound_royal_road"] = 0
+    grid["shot_angle_rebound_speed"] = 0.0
+    # Pre-shot event (use median-ish defaults)
+    grid["distance_from_last_event"] = 20.0
+    grid["time_since_last_event"] = 5.0
+    grid["speed_from_last_event"] = 5.0
+    grid["last_event_x"] = 40.0
+    grid["last_event_y"] = 0.0
+    grid["last_event_shot_angle"] = 0.0
+    grid["last_event_shot_distance"] = 0.0
+    # Fatigue (median-ish)
+    grid["shooter_time_on_ice"] = 30
+    grid["time_since_faceoff"] = 20
+    grid["shooter_time_on_ice_since_faceoff"] = 20
+    grid["time_since_change"] = 0
+    grid["average_rest_difference"] = 0.0
+    # Personnel (5v5 default)
+    grid["off_skaters"] = 5
+    grid["def_skaters"] = 5
+    grid["shooting_team_forwards"] = 3
+    grid["defending_team_forwards"] = 3
+    grid["shooting_team_avg_toi"] = 25.0
+    grid["defending_team_avg_toi"] = 25.0
+    # Categoricals
+    grid["shot_type"] = "WRIST"
+    grid["strength_state"] = "EV"
+    grid["team"] = "TOR"
+    grid["opponent"] = "MTL"
+    grid["last_event_category"] = "Unknown"
+    grid["last_event_team"] = "Unknown"
+    grid["player_position"] = "F"
+    grid["shooter_left_right"] = "L"
     return grid[ALL_FEATURES]
 
 

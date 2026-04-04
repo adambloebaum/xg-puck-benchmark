@@ -11,7 +11,7 @@ os.environ.setdefault("MPLCONFIGDIR", str((Path.cwd() / ".mplconfig").resolve())
 from xg_benchmark.app import serve_app
 from xg_benchmark.config import load_config
 from xg_benchmark.data import download_season_csvs, prepare_shots, save_prepared_data
-from xg_benchmark.modeling import save_model_artifacts, score_shots, train_benchmark
+from xg_benchmark.modeling import save_model_artifacts, score_shots, train_benchmark, tune_top_models
 from xg_benchmark.reporting import render_report_figures, save_app_payload
 
 
@@ -41,6 +41,13 @@ def cmd_train_benchmark(args: argparse.Namespace) -> None:
     print(f"Saved benchmark artifacts. Winner: {winner}")
 
 
+def cmd_tune_top(args: argparse.Namespace) -> None:
+    config, shots = _load_prepared(args.config)
+    artifacts, winner = tune_top_models(config, shots)
+    save_model_artifacts(config, artifacts, winner)
+    print(f"Saved tuned artifacts. Winner: {winner}")
+
+
 def cmd_build_app_data(args: argparse.Namespace) -> None:
     config, shots = _load_prepared(args.config)
     scored = score_shots(config, shots)
@@ -68,6 +75,7 @@ def main() -> None:
         "data-download": cmd_data_download,
         "data-prepare": cmd_data_prepare,
         "train-benchmark": cmd_train_benchmark,
+        "tune-top": cmd_tune_top,
         "build-app-data": cmd_build_app_data,
         "render-report-figures": cmd_render_report_figures,
         "app": cmd_app,

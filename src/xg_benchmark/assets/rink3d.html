@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Syne:wght@700&display=swap');
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;overflow:hidden;background:#030b14}
+  canvas{display:block}
+  #loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#030b14;color:#4d6e85;font-family:'DM Sans',system-ui,sans-serif;font-size:0.85rem;
+    font-weight:500;letter-spacing:0.06em;text-transform:uppercase;
+    z-index:10;transition:opacity .5s}
+  #loading.hidden{opacity:0;pointer-events:none}
+  .spinner{width:28px;height:28px;border:2px solid rgba(77,184,255,.15);
+    border-top-color:#4db8ff;border-radius:50%;animation:spin .7s linear infinite;margin-bottom:14px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  #tooltip{position:absolute;pointer-events:none;background:rgba(8,22,38,.92);
+    border:1px solid rgba(100,180,240,.12);border-radius:10px;padding:10px 14px;
+    color:#e8f2fa;font-family:'DM Sans',system-ui,sans-serif;font-size:.82rem;
+    display:none;z-index:20;backdrop-filter:blur(12px);max-width:220px;
+    box-shadow:0 8px 32px rgba(0,0,0,.4)}
+  #tooltip .name{font-family:'Syne',sans-serif;font-weight:700;font-size:.95rem;margin-bottom:2px}
+  #tooltip .xg{color:#4db8ff;font-weight:600}
+</style>
+</head>
+<body>
+<div id="loading"><div class="spinner"></div>Building rink...</div>
+<div id="tooltip"></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// ─── Constants (NHL rink in feet, we use 1 unit = 1 foot) ───
+const RINK_L = 200, RINK_W = 85, CORNER_R = 28;
+const BOARD_H = 4, GLASS_H = 8;
+const BLUE_LINE_X = 75, RED_LINE_X = 100; // from end
+const GOAL_LINE_X = 11;
+const CREASE_R = 6;
+const FACEOFF_R = 15;
+const FACEOFF_DOTS = [
+  // Offensive zone dots (x from center, y from center)
+  {x: 69, y: 22}, {x: 69, y: -22},
+  // Neutral zone dots
+  {x: 20, y: 22}, {x: 20, y: -22},
+  // Defensive zone dots
+  {x: -69, y: 22}, {x: -69, y: -22},
+  // Near blue line
+  {x: -20, y: 22}, {x: -20, y: -22},
+];
+
+let scene, camera, renderer, controls;
+let shotMeshes = [];
+let raycaster = new THREE.Raycaster();
+let mouse = new THREE.Vector2();
+let tooltipEl, hoveredShot = null;
+let shotData = [];
+
+// ─── Color helpers ───
+function xgColor(xg) {
+  // gamma < 1 stretches low xG UP so more pucks show warm orange/red colors
+  const gamma = 0.4;
+  const t = Math.min(1, Math.pow(Math.min(1, xg / 0.35), gamma));
+  if (t < 0.25) {
+    const s = t / 0.25;
+    return new THREE.Color(0.05, 0.15 + s * 0.45, 0.5 + s * 0.4);
+  } else if (t < 0.5) {
+    const s = (t - 0.25) / 0.25;
+    return new THREE.Color(0.2 + s * 0.6, 0.6 + s * 0.35, 0.9 - s * 0.6);
+  } else if (t < 0.75) {
+    const s = (t - 0.5) / 0.25;
+    return new THREE.Color(0.8 + s * 0.2, 0.95 - s * 0.35, 0.3 - s * 0.2);
+  } else {
+    const s = (t - 0.75) / 0.25;
+    return new THREE.Color(1.0, 0.6 - s * 0.4, 0.1 - s * 0.1);
+  }
+}
+
+// ─── Rink outline shape (rounded rectangle) ───
+function makeRinkShape() {
+  const hw = RINK_W / 2, hl = RINK_L / 2, r = CORNER_R;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hl + r, -hw);
+  shape.lineTo(hl - r, -hw);
+  shape.quadraticCurveTo(hl, -hw, hl, -hw + r);
+  shape.lineTo(hl, hw - r);
+  shape.quadraticCurveTo(hl, hw, hl - r, hw);
+  shape.lineTo(-hl + r, hw);
+  shape.quadraticCurveTo(-hl, hw, -hl, hw - r);
+  shape.lineTo(-hl, -hw + r);
+  shape.quadraticCurveTo(-hl, -hw, -hl + r, -hw);
+  return shape;
+}
+
+// ─── Build the ice surface ───
+function buildIce() {
+  const shape = makeRinkShape();
+  const geo = new THREE.ShapeGeometry(shape, 64);
+  const mat = new THREE.MeshStandardMaterial({
+    color: 0xe8f4fd,
+    roughness: 0.15,
+    metalness: 0.05,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.receiveShadow = true;
+  scene.add(mesh);
+  return mesh;
+}
+
+// ─── Build boards (extruded outline) ───
+function buildBoards() {
+  const shape = makeRinkShape();
+  // Create a path from the shape for the boards
+  const pts = shape.getPoints(128);
+  const boardGeo = new THREE.BufferGeometry();
+  const positions = [];
+  const indices = [];
+
+  for (let i = 0; i < pts.length; i++) {
+    positions.push(pts[i].x, 0, pts[i].y);
+    positions.push(pts[i].x, BOARD_H, pts[i].y);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    indices.push(a, c, b, b, c, d);
+  }
+  boardGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  boardGeo.setIndex(indices);
+  boardGeo.computeVertexNormals();
+
+  const boardMat = new THREE.MeshStandardMaterial({
+    color: 0xeaeaea,
+    roughness: 0.35,
+    metalness: 0.15,
+    side: THREE.DoubleSide,
+  });
+  const boards = new THREE.Mesh(boardGeo, boardMat);
+  boards.castShadow = true;
+  scene.add(boards);
+
+  // Yellow dasher strip along top of boards
+  const dasherPositions = [];
+  const dasherIndices = [];
+  const dasherH = 0.4;
+  for (let i = 0; i < pts.length; i++) {
+    dasherPositions.push(pts[i].x, BOARD_H - dasherH, pts[i].y);
+    dasherPositions.push(pts[i].x, BOARD_H, pts[i].y);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    dasherIndices.push(a, c, b, b, c, d);
+  }
+  const dasherGeo = new THREE.BufferGeometry();
+  dasherGeo.setAttribute('position', new THREE.Float32BufferAttribute(dasherPositions, 3));
+  dasherGeo.setIndex(dasherIndices);
+  dasherGeo.computeVertexNormals();
+  const dasherMat = new THREE.MeshStandardMaterial({
+    color: 0xccaa22, roughness: 0.5, metalness: 0.2, side: THREE.DoubleSide
+  });
+  scene.add(new THREE.Mesh(dasherGeo, dasherMat));
+
+  // Glass on top of boards — more visible
+  const glassPositions = [];
+  const glassIndices = [];
+  for (let i = 0; i < pts.length; i++) {
+    glassPositions.push(pts[i].x, BOARD_H, pts[i].y);
+    glassPositions.push(pts[i].x, BOARD_H + GLASS_H, pts[i].y);
+  }
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = i * 2, b = a + 1, c = a + 2, d = a + 3;
+    glassIndices.push(a, c, b, b, c, d);
+  }
+  const glassGeo = new THREE.BufferGeometry();
+  glassGeo.setAttribute('position', new THREE.Float32BufferAttribute(glassPositions, 3));
+  glassGeo.setIndex(glassIndices);
+  glassGeo.computeVertexNormals();
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd0eaff,
+    transparent: true,
+    opacity: 0.18,
+    roughness: 0.02,
+    metalness: 0.1,
+    side: THREE.DoubleSide,
+  });
+  const glass = new THREE.Mesh(glassGeo, glassMat);
+  scene.add(glass);
+
+  // Glass edge highlight — thin bright line at top of glass
+  const edgePositions = [];
+  for (let i = 0; i < pts.length; i++) {
+    edgePositions.push(pts[i].x, BOARD_H + GLASS_H, pts[i].y);
+  }
+  const edgeGeo = new THREE.BufferGeometry();
+  edgeGeo.setAttribute('position', new THREE.Float32BufferAttribute(edgePositions, 3));
+  const edgeMat = new THREE.LineBasicMaterial({ color: 0x88bbdd, transparent: true, opacity: 0.35 });
+  scene.add(new THREE.LineLoop(edgeGeo, edgeMat));
+}
+
+// ─── Draw a line on the ice ───
+function drawLine(x1, z1, x2, z2, color, width = 0.17) {
+  const len = Math.sqrt((x2-x1)**2 + (z2-z1)**2);
+  const geo = new THREE.PlaneGeometry(len, width);
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set((x1+x2)/2, 0.01, (z1+z2)/2);
+  mesh.rotation.z = Math.atan2(z2-z1, x2-x1);
+  scene.add(mesh);
+}
+
+// ─── Draw a circle on the ice ───
+function drawCircle(cx, cz, radius, color, filled = false) {
+  if (filled) {
+    const geo = new THREE.CircleGeometry(radius, 48);
+    const mat = new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(cx, 0.015, cz);
+    scene.add(mesh);
+  } else {
+    const curve = new THREE.EllipseCurve(0, 0, radius, radius, 0, Math.PI * 2, false, 0);
+    const pts = curve.getPoints(64);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, 0, p.y)));
+    const mat = new THREE.LineBasicMaterial({ color });
+    const line = new THREE.LineLoop(geo, mat);
+    line.position.set(cx, 0.015, cz);
+    scene.add(line);
+  }
+}
+
+// ─── Build rink markings ───
+function buildMarkings() {
+  const hw = RINK_W / 2;
+
+  // Center red line
+  drawLine(0, -hw, 0, hw, 0xcc2222, 1.0);
+
+  // Blue lines
+  drawLine(-25, -hw, -25, hw, 0x1144aa, 1.0);
+  drawLine(25, -hw, 25, hw, 0x1144aa, 1.0);
+
+  // Goal lines
+  drawLine(-89, -hw + 4, -89, hw - 4, 0xcc2222, 0.17);
+  drawLine(89, -hw + 4, 89, hw - 4, 0xcc2222, 0.17);
+
+  // Center circle
+  drawCircle(0, 0, 15, 0x1144aa);
+  drawCircle(0, 0, 0.5, 0x1144aa, true);
+
+  // Faceoff circles and dots
+  for (const dot of FACEOFF_DOTS) {
+    drawCircle(dot.x, dot.y, 0.5, 0xcc2222, true);
+    if (Math.abs(dot.x) > 25) {
+      drawCircle(dot.x, dot.y, 15, 0xcc2222);
+    }
+  }
+
+  // Goal creases (half circles)
+  for (const side of [-1, 1]) {
+    const gx = side * 89;
+    const curve = new THREE.EllipseCurve(0, 0, CREASE_R, CREASE_R,
+      side > 0 ? Math.PI/2 : -Math.PI/2,
+      side > 0 ? -Math.PI/2 : Math.PI/2, false, 0);
+    const pts = curve.getPoints(32);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p.x, 0, p.y)));
+    const mat = new THREE.LineBasicMaterial({ color: 0xcc2222 });
+    const line = new THREE.Line(geo, mat);
+    line.position.set(gx, 0.015, 0);
+    scene.add(line);
+
+    // Crease fill
+    const fillShape = new THREE.Shape();
+    fillShape.moveTo(0, -CREASE_R);
+    fillShape.absarc(0, 0, CREASE_R,
+      -Math.PI/2, Math.PI/2, false);
+    fillShape.lineTo(0, -CREASE_R);
+    const fillGeo = new THREE.ShapeGeometry(fillShape, 32);
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: 0x4488cc, transparent: true, opacity: 0.3, side: THREE.DoubleSide
+    });
+    const fillMesh = new THREE.Mesh(fillGeo, fillMat);
+    fillMesh.rotation.x = -Math.PI / 2;
+    fillMesh.rotation.z = side > 0 ? 0 : Math.PI;
+    fillMesh.position.set(gx, 0.012, 0);
+    scene.add(fillMesh);
+
+    // Goal net (simple frame)
+    const netW = 6, netD = 2.5, netH = 4;
+    const netMat = new THREE.MeshStandardMaterial({
+      color: 0xdd3333, roughness: 0.6, metalness: 0.3
+    });
+    // Posts
+    const postGeo = new THREE.CylinderGeometry(0.12, 0.12, netH, 8);
+    for (const pz of [-netW/2, netW/2]) {
+      const post = new THREE.Mesh(postGeo, netMat);
+      post.position.set(gx + side * 0.5, netH/2, pz);
+      scene.add(post);
+    }
+    // Crossbar
+    const barGeo = new THREE.CylinderGeometry(0.12, 0.12, netW, 8);
+    const bar = new THREE.Mesh(barGeo, netMat);
+    bar.rotation.z = Math.PI / 2;
+    bar.position.set(gx + side * 0.5, netH, 0);
+    scene.add(bar);
+
+    // Net mesh (semi-transparent back)
+    const netBackGeo = new THREE.PlaneGeometry(netD, netH);
+    const netBackMat = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.08, side: THREE.DoubleSide
+    });
+    for (const pz of [-netW/2, netW/2]) {
+      const panel = new THREE.Mesh(netBackGeo, netBackMat);
+      panel.position.set(gx + side * (0.5 + netD/2), netH/2, pz);
+      panel.rotation.y = Math.PI / 2;
+      scene.add(panel);
+    }
+    const backPanel = new THREE.Mesh(new THREE.PlaneGeometry(netW, netH), netBackMat);
+    backPanel.position.set(gx + side * (0.5 + netD), netH/2, 0);
+    scene.add(backPanel);
+  }
+
+  // Trapezoid behind goals
+  for (const side of [-1, 1]) {
+    const gx = side * 89;
+    const endX = side * 100;
+    drawLine(gx, -11, endX, -hw + 4, 0xcc2222, 0.12);
+    drawLine(gx, 11, endX, hw - 4, 0xcc2222, 0.12);
+  }
+}
+
+// ─── Build arena (stands) ───
+function buildArena() {
+  const hw = RINK_W / 2;
+  const hl = RINK_L / 2;
+
+  // Concourse floor around rink
+  const floorGeo = new THREE.PlaneGeometry(hl * 2 + 60, hw * 2 + 60);
+  const floorMat = new THREE.MeshStandardMaterial({
+    color: 0x0f1828, roughness: 0.95
+  });
+  const floor = new THREE.Mesh(floorGeo, floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -0.1;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Stands — more visible with color variation per tier
+  const standHeight = 35;
+  const standDepth = 28;
+  const tiers = 8;
+  const tierColors = [0x1a2a42, 0x1c2e48, 0x1e324e, 0x203654, 0x223a5a, 0x243e60, 0x264266, 0x28466c];
+
+  // Side stands (long sides)
+  for (let side = 0; side < 2; side++) {
+    const sign = side === 0 ? -1 : 1;
+    for (let t = 0; t < tiers; t++) {
+      const tierH = standHeight / tiers;
+      const tierD = standDepth / tiers;
+      const y = t * tierH + BOARD_H + GLASS_H + 0.5;
+      const z = sign * (hw + 6 + t * tierD);
+      const tierMat = new THREE.MeshStandardMaterial({
+        color: tierColors[t], roughness: 0.75, metalness: 0.05
+      });
+      const tierGeo = new THREE.BoxGeometry(RINK_L + 14, tierH, tierD);
+      const tierMesh = new THREE.Mesh(tierGeo, tierMat);
+      tierMesh.position.set(0, y + tierH / 2, z + sign * tierD / 2);
+      tierMesh.receiveShadow = true;
+      scene.add(tierMesh);
+    }
+  }
+
+  // End stands
+  for (let side = 0; side < 2; side++) {
+    const sign = side === 0 ? -1 : 1;
+    for (let t = 0; t < tiers; t++) {
+      const tierH = standHeight / tiers;
+      const tierD = standDepth / tiers;
+      const y = t * tierH + BOARD_H + GLASS_H + 0.5;
+      const x = sign * (hl + 6 + t * tierD);
+      const tierMat = new THREE.MeshStandardMaterial({
+        color: tierColors[t], roughness: 0.75, metalness: 0.05
+      });
+      const tierGeo = new THREE.BoxGeometry(tierD, tierH, RINK_W + 14);
+      const tierMesh = new THREE.Mesh(tierGeo, tierMat);
+      tierMesh.position.set(x + sign * tierD / 2, y + tierH / 2, 0);
+      tierMesh.receiveShadow = true;
+      scene.add(tierMesh);
+    }
+  }
+
+  // Railing/fascia strip along bottom of stands
+  const fasciaH = 1.5;
+  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x334466, roughness: 0.6, metalness: 0.2 });
+  for (const sign of [-1, 1]) {
+    // Long sides
+    const fGeo = new THREE.BoxGeometry(RINK_L + 14, fasciaH, 0.5);
+    const fMesh = new THREE.Mesh(fGeo, fasciaMat);
+    fMesh.position.set(0, BOARD_H + GLASS_H + fasciaH / 2, sign * (hw + 5.8));
+    scene.add(fMesh);
+    // Short sides
+    const eGeo = new THREE.BoxGeometry(0.5, fasciaH, RINK_W + 14);
+    const eMesh = new THREE.Mesh(eGeo, fasciaMat);
+    eMesh.position.set(sign * (hl + 5.8), BOARD_H + GLASS_H + fasciaH / 2, 0);
+    scene.add(eMesh);
+  }
+}
+
+// ─── Build xG heatmap texture on ice ───
+function buildHeatmap(surfaceData) {
+  if (!surfaceData || surfaceData.length === 0) return;
+
+  const canvas = document.createElement('canvas');
+  const size = 512;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+
+  // Map surface data to canvas
+  for (const pt of surfaceData) {
+    // Map rink coords to canvas (x: 0-89 -> 0.5-1.0 of canvas, y: -42.5 to 42.5 -> 0-1)
+    const cx = ((pt.x / 100) + 0.5) * size;
+    const cy = ((pt.y / 85) + 0.5) * size;
+    const xg = pt.predicted_xg || 0;
+    const r = Math.min(12, 4 + xg * 40);
+
+    const col = xgColor(xg);
+    const hex = `rgba(${Math.round(col.r*255)},${Math.round(col.g*255)},${Math.round(col.b*255)},${0.15 + xg * 1.5})`;
+
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    grad.addColorStop(0, hex);
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  const hw = RINK_W / 2, hl = RINK_L / 2;
+  const heatGeo = new THREE.PlaneGeometry(hl * 2, hw * 2);
+  const heatMat = new THREE.MeshBasicMaterial({
+    map: tex, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false
+  });
+  const heatMesh = new THREE.Mesh(heatGeo, heatMat);
+  heatMesh.rotation.x = -Math.PI / 2;
+  heatMesh.position.y = 0.02;
+  scene.add(heatMesh);
+}
+
+// ─── Build shot markers ───
+function buildShots(shots) {
+  shotData = shots;
+  const puckGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.25, 16);
+
+  // Create instanced mesh for performance
+  shotMeshes = [];
+  for (const shot of shots) {
+    // Convert from half-rink (0-89, -42.5 to 42.5) to full rink coords
+    const rx = shot.x; // already 0-89, keep as positive (offensive zone)
+    const rz = shot.y;
+    const xg = shot.predicted_xg || 0;
+    const col = xgColor(xg);
+
+    const mat = new THREE.MeshStandardMaterial({
+      color: col,
+      roughness: 0.3,
+      metalness: 0.4,
+      emissive: col,
+      emissiveIntensity: 0.3 + xg * 0.7,
+    });
+    const mesh = new THREE.Mesh(puckGeo, mat);
+    mesh.position.set(rx, 0.15, rz);
+    mesh.userData = shot;
+    mesh.castShadow = true;
+    scene.add(mesh);
+    shotMeshes.push(mesh);
+  }
+}
+
+// ─── Lighting ───
+function setupLights() {
+  const ambient = new THREE.AmbientLight(0xc8e0f8, 0.6);
+  scene.add(ambient);
+
+  // Overhead arena lights
+  for (const [x, z] of [[0, 0], [-50, 0], [50, 0]]) {
+    const spot = new THREE.SpotLight(0xffffff, 80, 200, Math.PI / 4, 0.3);
+    spot.position.set(x, 60, z);
+    spot.target.position.set(x, 0, z);
+    spot.castShadow = true;
+    spot.shadow.mapSize.set(1024, 1024);
+    scene.add(spot);
+    scene.add(spot.target);
+  }
+
+  // Subtle colored fill lights
+  const blueLight = new THREE.PointLight(0x3366cc, 15, 150);
+  blueLight.position.set(-80, 20, 0);
+  scene.add(blueLight);
+
+  const redLight = new THREE.PointLight(0xcc3333, 8, 150);
+  redLight.position.set(80, 20, 0);
+  scene.add(redLight);
+}
+
+// ─── Tooltip ───
+function onMouseMove(e) {
+  mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+  mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const hits = raycaster.intersectObjects(shotMeshes);
+
+  if (hits.length > 0) {
+    const shot = hits[0].object.userData;
+    hoveredShot = hits[0].object;
+    tooltipEl.style.display = 'block';
+    tooltipEl.style.left = (e.clientX + 14) + 'px';
+    tooltipEl.style.top = (e.clientY - 10) + 'px';
+    tooltipEl.innerHTML = `
+      <div class="name">${shot.player_name || 'Unknown'}</div>
+      <div>vs ${shot.goalie_name || 'Unknown'}</div>
+      <div>${shot.shot_type || ''} &middot; ${shot.strength_state || ''}</div>
+      <div class="xg">xG: ${(shot.predicted_xg || 0).toFixed(3)}</div>
+      <div>${shot.is_goal ? 'GOAL' : 'No goal'} &middot; ${shot.season_start || ''}</div>
+    `;
+  } else {
+    tooltipEl.style.display = 'none';
+    hoveredShot = null;
+  }
+}
+
+// ─── Init ───
+async function init() {
+  tooltipEl = document.getElementById('tooltip');
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x030b14);
+  scene.fog = new THREE.FogExp2(0x030b14, 0.003);
+
+  camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 500);
+  camera.position.set(50, 55, 75);
+  camera.lookAt(30, 0, 0);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.1;
+  document.body.appendChild(renderer.domElement);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(30, 0, 0);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI / 2.1;
+  controls.minDistance = 20;
+  controls.maxDistance = 200;
+  controls.update();
+
+  setupLights();
+  buildIce();
+  buildBoards();
+  buildMarkings();
+  buildArena();
+
+  // Load data from parent Dash app
+  try {
+    const resp = await fetch('/api/rink-data');
+    const data = await resp.json();
+    if (data.surfaces) buildHeatmap(data.surfaces);
+    if (data.shots) buildShots(data.shots);
+  } catch (e) {
+    console.warn('No rink data endpoint, using empty rink:', e);
+  }
+
+  document.getElementById('loading').classList.add('hidden');
+
+  window.addEventListener('mousemove', onMouseMove);
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate();
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  controls.update();
+
+  // Subtle puck hover glow
+  if (hoveredShot) {
+    const scale = 1.0 + 0.3 * Math.sin(Date.now() * 0.006);
+    hoveredShot.scale.setScalar(scale);
+  }
+
+  renderer.render(scene, camera);
+}
+
+init();
+</script>
+</body>
+</html>
