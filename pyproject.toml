@@ -5,11 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "xg-puck-benchmark"
 version = "0.1.0"
-description = "NHL expected-goals benchmark and spatial Dash explorer"
+description = "NHL expected-goals benchmark and rink-first Dash explorer"
+readme = "README.md"
 requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "Adam Bloebaum" }]
+keywords = ["nhl", "hockey", "xg", "expected-goals", "moneypuck", "benchmark", "dash"]
 dependencies = [
   "beautifulsoup4>=4.12",
   "dash>=3.2",
+  "lightgbm>=4.5",
   "matplotlib>=3.10",
   "numpy>=2.3",
   "pandas>=2.3",
@@ -22,14 +27,24 @@ dependencies = [
   "scipy>=1.16",
   "seaborn>=0.13",
   "shap>=0.48",
+  "torch>=2.5",
   "xgboost>=3.0",
 ]
 
+[project.urls]
+Repository = "https://github.com/adambloebaum/xg-puck-benchmark"
+
+[project.scripts]
+xg-benchmark = "xg_benchmark.cli:main"
+
 [tool.setuptools]
-package-dir = {"" = "src"}
+package-dir = { "" = "src" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+xg_benchmark = ["assets/*.css", "assets/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
