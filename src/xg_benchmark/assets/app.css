@@ -431,23 +431,15 @@ body::before {
   border-top: 1px solid rgba(100,180,240,0.06);
 }
 
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.legend-icon {
+  font-size: 1rem;
+  line-height: 1;
   display: inline-block;
   flex-shrink: 0;
 }
 
-.legend-dot.legend-green {
-  background: var(--green);
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.35);
-}
-
-.legend-dot.legend-yellow {
-  background: var(--yellow);
-  box-shadow: 0 0 8px rgba(251, 191, 36, 0.3);
-  margin-left: 18px;
+.legend-icon + .legend-label {
+  margin-right: 18px;
 }
 
 .legend-label {

@@ -73,30 +73,37 @@ def _load_artifacts(config: ProjectConfig) -> tuple[pd.DataFrame, pd.DataFrame, 
     return shots, surfaces, skaters, goalies, metrics
 
 
-def _prepare_benchmark_table(metrics: pd.DataFrame) -> tuple[list[dict], list[dict], int, int]:
-    """Format the benchmark table. Returns (records, columns, winner_row_idx, benchmark_row_idx)."""
+WINNER_ICON = "👑"
+BENCHMARK_ICON = "💰"
+
+
+def _prepare_benchmark_table(metrics: pd.DataFrame) -> tuple[list[dict], list[dict]]:
+    """Format the benchmark table. Winner and external-benchmark rows get emoji prefixes
+    on the model name so they're visually distinct without relying on DataTable conditional styling."""
     display_cols = ["model", "test_log_loss", "test_roc_auc", "test_brier_score",
                     "validation_log_loss", "validation_roc_auc", "validation_brier_score"]
     df = metrics[display_cols].copy()
-    df["_is_winner"] = metrics["winner"].fillna(False)
-    df["_is_benchmark"] = metrics["model"].str.contains("benchmark", case=False, na=False)
+    df["_is_winner"] = metrics["winner"].fillna(False).astype(bool)
+    df["_is_benchmark"] = metrics["model"].str.contains("benchmark", case=False, na=False).astype(bool)
     df["model"] = df["model"].map(MODEL_DISPLAY).fillna(df["model"])
 
-    # Round numeric columns to 3 decimal places
+    # Round numeric columns to 3 decimal places.
     numeric_cols = [c for c in display_cols if c != "model"]
     df[numeric_cols] = df[numeric_cols].round(3)
 
-    # Sort: winner first, then by test_log_loss
-    df["_sort"] = (~df["_is_winner"]).astype(int) * 1000 + df["test_log_loss"]
-    df = df.sort_values("_sort").reset_index(drop=True)
+    # Prepend emoji prefixes to the display name so the winner and external benchmark
+    # are unambiguous regardless of row styling.
+    df.loc[df["_is_winner"], "model"] = WINNER_ICON + "  " + df.loc[df["_is_winner"], "model"].astype(str)
+    df.loc[df["_is_benchmark"], "model"] = BENCHMARK_ICON + "  " + df.loc[df["_is_benchmark"], "model"].astype(str)
 
-    winner_idx = int(df.index[df["_is_winner"]].tolist()[0]) if df["_is_winner"].any() else -1
-    bench_idx = int(df.index[df["_is_benchmark"]].tolist()[0]) if df["_is_benchmark"].any() else -1
+    # Sort: winner first, then by test_log_loss ascending.
+    df["_sort"] = (~df["_is_winner"]).astype(int) * 1000 + df["test_log_loss"].fillna(0)
+    df = df.sort_values("_sort").reset_index(drop=True)
 
     df = df.drop(columns=["_sort", "_is_winner", "_is_benchmark"])
     records = df.to_dict("records")
     columns = [{"name": METRIC_COL_DISPLAY.get(c, c), "id": c} for c in display_cols]
-    return records, columns, winner_idx, bench_idx
+    return records, columns
 
 
 def _prepare_skater_table(skaters: pd.DataFrame) -> tuple[list[dict], list[dict]]:
@@ -273,29 +280,12 @@ def build_dash_app(config: ProjectConfig) -> Dash:
     teams = sorted(shots["team"].dropna().unique().tolist())
     shot_types = sorted(shots["shot_type"].dropna().unique().tolist())
 
-    # Prepare table data
-    bench_records, bench_columns, winner_row_idx, bench_row_idx = _prepare_benchmark_table(metrics)
+    # Prepare table data. Winner and external-benchmark rows are tagged with emoji prefixes
+    # on the model name (👑 for the winning trainable model, 💰 for MoneyPuck) so visual
+    # identification is independent of any DataTable conditional-styling behavior.
+    bench_records, bench_columns = _prepare_benchmark_table(metrics)
     skater_records, skater_columns = _prepare_skater_table(skaters)
     goalie_records, goalie_columns = _prepare_goalie_table(goalies)
-
-    # Row-index based conditional styling (avoids filter_query issues with special chars)
-    bench_style_conditions = []
-    if winner_row_idx >= 0:
-        bench_style_conditions.append({
-            "if": {"row_index": winner_row_idx},
-            "backgroundColor": "rgba(52,211,153,0.07)",
-            "color": "#e8f2fa",
-            "fontWeight": "500",
-            "borderLeft": "3px solid #34d399",
-        })
-    if bench_row_idx >= 0:
-        bench_style_conditions.append({
-            "if": {"row_index": bench_row_idx},
-            "backgroundColor": "rgba(251,191,36,0.08)",
-            "color": "#e8d5a0",
-            "fontWeight": "500",
-            "borderLeft": "3px solid #fbbf24",
-        })
 
     # ── Flask routes for 3D rink data ──
     @app.server.route("/api/rink-data")
@@ -453,7 +443,6 @@ def build_dash_app(config: ProjectConfig) -> Dash:
                         style_table={"overflowX": "auto"},
                         style_cell=TABLE_CELL_STYLE,
                         style_header=TABLE_HEADER_STYLE,
-                        style_data_conditional=bench_style_conditions,
                         style_cell_conditional=[
                             {"if": {"column_id": "model"}, "fontWeight": "600", "textAlign": "left", "color": "#e8f2fa"},
                         ],
@@ -461,9 +450,9 @@ def build_dash_app(config: ProjectConfig) -> Dash:
                     html.Div(
                         className="legend-row",
                         children=[
-                            html.Span(className="legend-dot legend-green"),
+                            html.Span("👑", className="legend-icon"),
                             html.Span("Best Model", className="legend-label"),
-                            html.Span(className="legend-dot legend-yellow"),
+                            html.Span("💰", className="legend-icon"),
                             html.Span("External Benchmark", className="legend-label"),
                         ],
                     ),

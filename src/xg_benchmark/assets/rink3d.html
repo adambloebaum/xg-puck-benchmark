@@ -307,10 +307,10 @@ function buildMarkings() {
       post.position.set(gx + side * 0.5, netH/2, pz);
       scene.add(post);
     }
-    // Crossbar
+    // Crossbar (spans between posts along the Z axis = rink width)
     const barGeo = new THREE.CylinderGeometry(0.12, 0.12, netW, 8);
     const bar = new THREE.Mesh(barGeo, netMat);
-    bar.rotation.z = Math.PI / 2;
+    bar.rotation.x = Math.PI / 2;
     bar.position.set(gx + side * 0.5, netH, 0);
     scene.add(bar);
 
