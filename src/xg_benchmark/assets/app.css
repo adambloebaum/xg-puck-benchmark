@@ -27,6 +27,22 @@
   --radius-lg:  16px;
   --font:       'DM Sans', system-ui, sans-serif;
   --font-display: 'Syne', 'DM Sans', sans-serif;
+
+  /* Dash 4 dcc.Dropdown dark theme tokens */
+  --Dash-Fill-Inverse-Strong:     #05111e;
+  --Dash-Fill-Interactive-Weak:   rgba(77, 184, 255, 0.14);
+  --Dash-Fill-Interactive-Strong: #4db8ff;
+  --Dash-Fill-Primary-Hover:      rgba(77, 184, 255, 0.16);
+  --Dash-Fill-Primary-Active:     rgba(77, 184, 255, 0.26);
+  --Dash-Fill-Disabled:           rgba(6, 16, 28, 0.6);
+  --Dash-Text-Strong:             #e8f2fa;
+  --Dash-Text-Primary:            #cfe3f2;
+  --Dash-Text-Weak:               #7a9bb5;
+  --Dash-Text-Disabled:           #4d6e85;
+  --Dash-Stroke-Strong:           rgba(100, 180, 240, 0.24);
+  --Dash-Stroke-Weak:             rgba(100, 180, 240, 0.12);
+  --Dash-Shading-Strong:          rgba(0, 0, 0, 0.55);
+  --Dash-Shading-Weak:            rgba(6, 16, 28, 0.85);
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -240,6 +256,73 @@ body::before {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   line-height: 1;
+}
+
+/* ═══ Dash 4 dropdown dark overrides ═══ */
+.dash-dropdown,
+.dash-dropdown-trigger {
+  background: rgba(3, 11, 20, 0.92) !important;
+  border: 1px solid rgba(100, 180, 240, 0.18) !important;
+  border-radius: 10px !important;
+  color: var(--text) !important;
+  font-family: var(--font) !important;
+}
+
+.dash-dropdown:hover,
+.dash-dropdown-trigger:hover {
+  border-color: rgba(77, 184, 255, 0.4) !important;
+}
+
+.dash-dropdown-value,
+.dash-dropdown-value-item,
+.dash-dropdown-value-count {
+  color: var(--text) !important;
+  font-family: var(--font) !important;
+}
+
+.dash-dropdown-value-count {
+  background: var(--accent-dim) !important;
+  border: 1px solid rgba(77, 184, 255, 0.25) !important;
+  border-radius: 6px !important;
+  color: var(--accent) !important;
+  padding: 1px 6px !important;
+}
+
+.dash-dropdown-placeholder {
+  color: var(--text-dim) !important;
+}
+
+.dash-dropdown-content {
+  background: #091a2a !important;
+  border: 1px solid rgba(77, 184, 255, 0.22) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6) !important;
+  color: var(--text) !important;
+}
+
+.dash-dropdown-option {
+  color: var(--text-dim) !important;
+}
+
+.dash-dropdown-option:hover,
+.dash-dropdown-option[data-highlighted] {
+  background: var(--accent-dim) !important;
+  color: var(--text) !important;
+}
+
+.dash-dropdown-search {
+  background: #05111e !important;
+  color: var(--text) !important;
+  border-color: rgba(100, 180, 240, 0.16) !important;
+}
+
+.dash-dropdown-clear,
+.dash-dropdown-trigger-icon {
+  color: var(--text-dim) !important;
+}
+
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner td {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ═══ Dash dropdown overrides ═══ */
@@ -496,19 +579,102 @@ body::before {
   color: var(--text) !important;
 }
 
-/* Winner row green tint (applied via style_data_conditional) */
-.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr td[style*="border-left: 3px solid rgb(52, 211, 153)"],
-.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr td[style*="border-left: 3px solid #22c55e"],
-.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr td[style*="border-left: 3px solid #34d399"] {
-  background: rgba(52, 211, 153, 0.07) !important;
-  color: var(--green) !important;
+/* ═══ Filter summary strip & active entity chip ═══ */
+.summary-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  background: rgba(8, 22, 38, 0.72);
+  border: 1px solid var(--panel-edge);
+  border-radius: var(--radius);
+  font-size: 0.84rem;
+  color: var(--text-dim);
 }
 
-/* Benchmark row yellow tint (applied via style_data_conditional) */
-.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr td[style*="border-left: 3px solid rgb(251, 191, 36)"],
-.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner tr td[style*="border-left: 3px solid #fbbf24"] {
-  background: rgba(251, 191, 36, 0.08) !important;
-  color: #e8d5a0 !important;
+.summary-metrics {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.summary-metrics strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.summary-sep {
+  color: var(--text-muted);
+}
+
+.entity-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--accent-dim);
+  border: 1px solid rgba(77, 184, 255, 0.35);
+  border-radius: 999px;
+  padding: 4px 10px 4px 12px;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.entity-clear-btn {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: var(--font);
+  transition: background 0.15s, color 0.15s;
+}
+
+.entity-clear-btn:hover {
+  background: rgba(239, 68, 68, 0.3);
+  color: #ffffff;
+}
+
+.panel-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(100,180,240,0.06);
+}
+
+.panel-head-row h2 {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: none !important;
+}
+
+.panel-hint {
+  display: block;
+  font-size: 0.73rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.mini-dropdown {
+  min-width: 155px;
+}
+
+.mini-dropdown .Select-control {
+  min-height: 36px !important;
+}
+
+.diagnostics-panel {
+  padding: 20px 22px;
 }
 
 /* ═══ Dash loading spinner ═══ */
