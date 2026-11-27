@@ -37,15 +37,15 @@ def cmd_data_prepare(args: argparse.Namespace) -> None:
 def cmd_train_benchmark(args: argparse.Namespace) -> None:
     config, shots = _load_prepared(args.config)
     artifacts, winner = train_benchmark(config, shots)
-    save_model_artifacts(config, artifacts, winner)
-    print(f"Saved benchmark artifacts. Winner: {winner}")
+    overall_winner = save_model_artifacts(config, artifacts, winner, merge=False)
+    print(f"Saved benchmark artifacts. Winner: {overall_winner}")
 
 
 def cmd_tune_top(args: argparse.Namespace) -> None:
     config, shots = _load_prepared(args.config)
     artifacts, winner = tune_top_models(config, shots)
-    save_model_artifacts(config, artifacts, winner)
-    print(f"Saved tuned artifacts. Winner: {winner}")
+    overall_winner = save_model_artifacts(config, artifacts, winner, merge=True)
+    print(f"Saved tuned artifacts (merged into benchmark). Winner: {overall_winner}")
 
 
 def cmd_build_app_data(args: argparse.Namespace) -> None:

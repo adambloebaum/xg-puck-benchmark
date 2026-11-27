@@ -10,7 +10,7 @@ figures_dir = "figures"
 
 [data]
 season_starts = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
-include_current_season_for_app = true
+include_current_season_for_app = false
 regular_season_values = ["R", "regular", "regular season", "2", "02"]
 empty_net_false_values = ["0", "false", "no", "n"]
 
@@ -27,4 +27,4 @@ surface_grid_step = 2.0
 [app]
 host = "127.0.0.1"
 port = 8050
-debug = true
+debug = false
